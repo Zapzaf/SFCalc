@@ -1,9 +1,9 @@
 name: SFCalc
 main: io.github.seggan.sfcalc.SFCalc
 version: ${version}
-author: Seggan
+authors: [Seggan, Zapzaf]
 depend: [Slimefun]
-api-version: 1.15
+api-version: '1.21'
 
 commands:
   sfcalc:

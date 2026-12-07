@@ -2,7 +2,7 @@ package io.github.seggan.sfcalc;
 
 import io.github.thebusybiscuit.slimefun4.libraries.dough.common.ChatColors;
 import lombok.Getter;
-import org.apache.commons.lang.Validate;
+import java.util.Objects;
 import org.bukkit.configuration.file.FileConfiguration;
 
 import javax.annotation.Nonnull;
@@ -50,8 +50,8 @@ public final class StringRegistry {
 
     @Nonnull
     public static String format(@Nonnull String formatString, @Nonnull Object... objects) {
-        Validate.notNull(formatString);
-        Validate.noNullElements(objects);
+        Objects.requireNonNull(formatString);
+        for (Object o : objects) Objects.requireNonNull(o);
 
         String finalString = formatString;
 

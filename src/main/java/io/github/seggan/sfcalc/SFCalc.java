@@ -1,9 +1,6 @@
 package io.github.seggan.sfcalc;
 
-import io.github.seggan.errorreporter.ErrorReporter;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
-import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
-import io.github.thebusybiscuit.slimefun4.libraries.dough.updater.BlobBuildUpdater;
 import lombok.Getter;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.event.Listener;
@@ -16,8 +13,6 @@ import java.util.Set;
 @Getter
 public class SFCalc extends JavaPlugin implements Listener {
 
-    public static ErrorReporter REPORTER;
-
     private static SFCalc instance;
     private final Set<RecipeType> blacklistedRecipes = new HashSet<>();
     private final Set<String> blacklistedIds = new HashSet<>();
@@ -28,21 +23,11 @@ public class SFCalc extends JavaPlugin implements Listener {
     public void onEnable() {
         instance = this;
 
-        new BlobBuildUpdater(this, getFile(), "SFCalc").start();
+        // This port has no auto-updater (it would download upstream builds that don't run on 26.3)
+        // and no automatic error reports to the upstream author.
+        saveDefaultConfig();
 
-        REPORTER = new ErrorReporter("Seggan", "SFCalc", () ->
-                "SFCalc " +
-                        getDescription().getVersion() +
-                        "\nSlimefun " +
-                        Slimefun.getVersion() +
-                        "\nMinecraft " +
-                        Slimefun.getMinecraftVersion().getName()
-        );
-        REPORTER.preSend(obj -> !getDescription().getVersion().equals("UNOFFICIAL"));
-
-        REPORTER.setOn(getConfig().getBoolean("error-reports", true));
-
-        REPORTER.executeOrElseReport(() -> {
+        {
             new SFCalcMetrics(this);
 
             stringRegistry = new StringRegistry(getConfig(), new File(getDataFolder(), "config.yml"));
@@ -68,7 +53,7 @@ public class SFCalc extends JavaPlugin implements Listener {
             TabExecutor calcCommand = new CalcCommand(this);
             getCommand("sfcalc").setExecutor(calcCommand);
             getCommand("sfcalc").setTabCompleter(calcCommand);
-        });
+        }
     }
 
     @Override

@@ -1,12 +1,15 @@
 package io.github.seggan.sfcalc;
 
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
-import io.github.thebusybiscuit.slimefun4.libraries.dough.items.ItemUtils;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.kyori.adventure.translation.GlobalTranslator;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -170,8 +173,33 @@ public class Calculator {
         map.merge(clone, amount, Long::sum);
     }
 
+    /**
+     * Name of an item for the chat output. dough's ItemUtils.getItemName can't read vanilla item names on
+     * Minecraft 26.x (it returns "unknown"), so the name comes from the item's display name or Paper's API.
+     */
     @Nonnull
-    private String getBasicName(ItemStack stack) {
-        return ChatColor.stripColor(ItemUtils.getItemName(stack));
+    static String getBasicName(ItemStack stack) {
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null && meta.hasDisplayName()) {
+            return ChatColor.stripColor(meta.getDisplayName());
+        }
+
+        try {
+            Component rendered = GlobalTranslator.render(stack.effectiveName(), Locale.US);
+            String name = PlainTextComponentSerializer.plainText().serialize(rendered);
+            if (!name.isBlank() && !name.startsWith("item.") && !name.startsWith("block.")) {
+                return name;
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // fall through to the material name
+        }
+
+        StringBuilder name = new StringBuilder();
+        for (String word : stack.getType().name().toLowerCase(Locale.ROOT).split("_")) {
+            if (word.isEmpty()) continue;
+            if (name.length() > 0) name.append(' ');
+            name.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        return name.toString();
     }
 }

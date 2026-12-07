@@ -23,7 +23,12 @@ public class CalcCommand implements TabExecutor {
 
     @Override
     public boolean onCommand(@Nonnull CommandSender sender, @Nonnull Command command, @Nonnull String alias, @Nonnull String[] args) {
-        SFCalc.REPORTER.executeOrElseReport(() -> {
+        run(sender, args);
+        return true;
+    }
+
+    private void run(CommandSender sender, String[] args) {
+        {
             long amount;
             String reqItem;
             SlimefunItem item;
@@ -64,14 +69,13 @@ public class CalcCommand implements TabExecutor {
             SFCalcMetrics.addItemSearched(item.getItemName());
 
             plugin.getCalc().printResults(sender, item, amount, false);
-        });
-        return true;
+        }
     }
 
     @Override
     public List<String> onTabComplete(@Nonnull CommandSender sender, @Nonnull Command command, @Nonnull String alias, @Nonnull String[] args) {
         List<String> tabs = new ArrayList<>();
-        SFCalc.REPORTER.executeOrElseReport(() -> {
+        {
             if (ids.isEmpty()) {
                 for (SlimefunItem item : Slimefun.getRegistry().getEnabledSlimefunItems()) {
                     if (!item.isHidden()) {
@@ -87,7 +91,7 @@ public class CalcCommand implements TabExecutor {
                     }
                 }
             }
-        });
+        }
         return tabs;
     }
 }

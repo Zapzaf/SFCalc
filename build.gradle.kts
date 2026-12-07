@@ -1,38 +1,49 @@
 plugins {
     java
-    id("com.gradleup.shadow") version "8.3.2"
+    id("com.gradleup.shadow") version "9.6.1"
 }
 
 repositories {
     mavenLocal()
+    mavenCentral()
+    maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://jitpack.io/")
-    maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
-    maven("https://repo.maven.apache.org/maven2/")
 }
 
 dependencies {
-    compileOnly("org.spigotmc:spigot-api:1.16.5-R0.1-SNAPSHOT")
-    compileOnly("com.github.Slimefun:Slimefun4:RC-36")
+    compileOnly("io.papermc.paper:paper-api:26.3.build.249-stable")
+    // Zapzaf/Slimefun4 fork with Minecraft 26.3 support, installed into mavenLocal from its release jar
+    compileOnly("com.github.Zapzaf:Slimefun4:4.9-UNOFFICIAL-26.3")
 
-    implementation("org.bstats:bstats-bukkit:3.0.2")
-    implementation("com.github.seggan:ErrorReporter-Java:1.1.0")
+    implementation("org.bstats:bstats-bukkit:3.1.0")
 
     compileOnly("com.google.code.findbugs:jsr305:3.0.2")
-    compileOnly("org.projectlombok:lombok:1.18.20")
-    annotationProcessor("org.projectlombok:lombok:1.18.20")
+    compileOnly("org.projectlombok:lombok:1.18.48")
+    annotationProcessor("org.projectlombok:lombok:1.18.48")
 }
 
 group = "io.github.seggan.sfcalc"
-version = "UNOFFICIAL"
+version = "1.0-26.3"
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    disableAutoTargetJvm()
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.processResources {
+    filesMatching("plugin.yml") {
+        expand("version" to project.version)
+    }
 }
 
 tasks.shadowJar {
     archiveClassifier.set("")
+    archiveFileName.set("SFCalc-26.3.jar")
 
-    relocate("io.github.seggan.errorreporter", "io.github.seggan.sfcalc.errorreporter")
     relocate("org.bstats", "io.github.seggan.sfcalc.bstats")
+}
+
+tasks.build {
+    dependsOn(tasks.shadowJar)
 }

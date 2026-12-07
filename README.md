@@ -1,7 +1,9 @@
-# SFCalc
+# SFCalc (Minecraft 26.3 port)
 A calculator for the plugin Slimefun. This is based off of john000708's SlimeCalculator.
 
-Find most recent build [here](https://blob.build/project/SFCalc/Dev).
+This branch is a port of [Seggan/SFCalc](https://github.com/Seggan/SFCalc) to **Minecraft / Paper 26.3** on **Java 25**,
+for the [Zapzaf Slimefun fork](https://github.com/Zapzaf/Slimefun4/releases) (v4.9-fork.9 or newer).
+Download: [releases](https://github.com/Zapzaf/SFCalc/releases).
 
 ## Usage
 
@@ -13,6 +15,18 @@ Item is the id of the item you want to craft. An item id is like this: "electric
 
 Amount is the number of items you want to craft. It defaults to 1 if you don't specify any amount.
 
-Minecraft version: 1.16+
+## Changes in this port
 
-Slimefun version: RC-36 or newer
+- Built against the Paper 26.3 API and the Zapzaf Slimefun fork, with Java 25 and Gradle 9.8.2
+- Vanilla item names in the output come from Paper's API (Slimefun's bundled library returns "unknown" for them on 26.x)
+- No auto-updater (it would replace this jar with upstream builds that don't run on 26.3) and no automatic error reports to the upstream author
+- `org.apache.commons.lang.Validate`, which Paper 26.3 no longer provides, replaced with `java.util.Objects`
+
+## Building
+
+`./gradlew build` with JDK 25. The Slimefun fork must be in your local Maven repository as
+`com.github.Zapzaf:Slimefun4:4.9-UNOFFICIAL-26.3`. The jar is `build/libs/SFCalc-26.3.jar`.
+
+Minecraft version: Paper 26.3
+
+Slimefun version: Zapzaf fork v4.9-fork.9 or newer
