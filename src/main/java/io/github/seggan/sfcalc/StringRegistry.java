@@ -27,6 +27,7 @@ public final class StringRegistry {
     private final String tooManyItemsString;
     private final String notAPlayerString;
     private final String invalidNumberString;
+    private final String recipeTooComplexString;
 
     StringRegistry(FileConfiguration config, File file) {
         headerString = reformat(config, "header-string", 1);
@@ -40,6 +41,7 @@ public final class StringRegistry {
         tooManyItemsString = config.getString("item-error-string");
         notAPlayerString = config.getString("not-a-player-string");
         invalidNumberString = config.getString("invalid-number-string");
+        recipeTooComplexString = config.getString("recipe-too-complex-string");
 
         try {
             config.save(file);

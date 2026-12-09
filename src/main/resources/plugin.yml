@@ -8,6 +8,6 @@ api-version: '1.21'
 commands:
   sfcalc:
     description: Base SFCalc command
-    usage: "Usage: /sfcalc calc <item> [amount]"
+    usage: "Usage: /<command> <item> [amount]"
     aliases:
       - sfc

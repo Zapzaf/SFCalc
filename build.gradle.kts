@@ -23,7 +23,7 @@ dependencies {
 }
 
 group = "io.github.seggan.sfcalc"
-version = "1.0-26.3"
+version = "1.1-26.3"
 
 java {
     disableAutoTargetJvm()

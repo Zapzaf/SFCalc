@@ -5,7 +5,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.translation.GlobalTranslator;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -26,7 +25,8 @@ import static io.github.seggan.sfcalc.StringRegistry.format;
 public class Calculator {
     private final SFCalc plugin;
 
-    private final ThreadLocal<SlimefunItem> top = new ThreadLocal<>();
+    /** Upper bound on uncrafting steps, so a circular recipe can't loop forever. */
+    private static final int MAX_UNCRAFT_STEPS = 100_000;
 
     public Calculator(SFCalc pl) {
         this.plugin = pl;
@@ -42,11 +42,24 @@ public class Calculator {
      *               to be {@code true}
      */
     public void printResults(@Nonnull CommandSender sender, @Nonnull SlimefunItem item, long amount, boolean needed) {
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            Map<ItemStack, Long> results = calculate(item, amount);
+        // Slimefun's registry, item stacks and inventories are not thread-safe: always work on the server thread.
+        if (!Bukkit.isPrimaryThread()) {
+            Bukkit.getScheduler().runTask(plugin, () -> printResults(sender, item, amount, needed));
+            return;
+        }
 
-            StringRegistry registry = plugin.getStringRegistry();
+        StringRegistry registry = plugin.getStringRegistry();
 
+        Map<ItemStack, Long> results;
+        try {
+            results = calculate(item, amount);
+        } catch (IllegalStateException e) {
+            plugin.getLogger().warning("Could not calculate " + item.getId() + ": " + e.getMessage());
+            sender.sendMessage(format(registry.getRecipeTooComplexString()));
+            return;
+        }
+
+        {
             String header;
             String name = getBasicName(item.getItem());
             if (amount == 1) {
@@ -74,7 +87,7 @@ public class Calculator {
                     if (a <= maxStackSize) {
                         parsedAmount = Long.toString(a);
                     } else {
-                        parsedAmount = format(registry.getStackString(), a, (long) Math.floor((double) a / maxStackSize), maxStackSize, a % maxStackSize);
+                        parsedAmount = format(registry.getStackString(), a, a / maxStackSize, maxStackSize, a % maxStackSize);
                     }
                     sender.sendMessage(format(registry.getNeededString(), getBasicName(entry.getKey()), parsedAmount));
                 }
@@ -87,12 +100,12 @@ public class Calculator {
                     if (originalValues <= maxStackSize) {
                         parsedAmount = Long.toString(originalValues);
                     } else {
-                        parsedAmount = format(registry.getStackString(), originalValues, (long) Math.floor(originalValues / (float) maxStackSize), maxStackSize, originalValues % maxStackSize);
+                        parsedAmount = format(registry.getStackString(), originalValues, originalValues / maxStackSize, maxStackSize, originalValues % maxStackSize);
                     }
                     sender.sendMessage(format(registry.getAmountString(), getBasicName(entry.getKey()), parsedAmount));
                 }
             }
-        });
+        }
     }
 
     @Nonnull
@@ -112,11 +125,10 @@ public class Calculator {
 
     @Nonnull
     public Map<ItemStack, Long> calculate(@Nonnull SlimefunItem parent, long amount) {
-        top.set(parent);
         Map<ItemStack, Long> result = new HashMap<>();
 
         // uncraft the material first to bypass the blacklist
-        int multiplier = parent.getRecipeOutput().getAmount();
+        long multiplier = outputAmount(parent);
         long operations = (amount + multiplier - 1) / multiplier; // ceiling(needed/multiplier) but abusing fast ints
         for (ItemStack item : parent.getRecipe()) {
             if (item == null) continue;
@@ -124,18 +136,22 @@ public class Calculator {
         }
 
         // uncraft submaterials
-        SlimefunItem next = getNextItem(result);
+        SlimefunItem next = getNextItem(result, parent);
+        int steps = 0;
         while (next != null) {
-            multiplier = next.getRecipeOutput().getAmount();
+            if (++steps > MAX_UNCRAFT_STEPS) {
+                throw new IllegalStateException("recipe tree too deep or circular (stopped at " + next.getId() + ")");
+            }
+
+            multiplier = outputAmount(next);
             operations = (result.get(next.getItem()) + multiplier - 1) / multiplier; // ceiling(needed/multiplier) but abusing fast ints
             add(result, next.getItem(), -(multiplier * operations));
             for (ItemStack item : next.getRecipe()) {
                 if (item == null) continue;
                 add(result, item, item.getAmount() * operations);
             }
-            next = getNextItem(result);
+            next = getNextItem(result, parent);
         }
-        top.remove();
 
         return result;
     }
@@ -148,7 +164,7 @@ public class Calculator {
      * - it is not blacklisted.
      */
     @Nullable
-    private SlimefunItem getNextItem(Map<ItemStack, Long> map) {
+    private SlimefunItem getNextItem(Map<ItemStack, Long> map, SlimefunItem top) {
         for (Map.Entry<ItemStack, Long> entry : map.entrySet()) {
             SlimefunItem item = SlimefunItem.getByItem(entry.getKey());
             if (item != null) {
@@ -156,7 +172,7 @@ public class Calculator {
                         &&
                         !plugin.getBlacklistedIds().contains(item.getId())
                         &&
-                        top.get() != item
+                        top != item
                 ) {
                     if (entry.getValue() > 0) {
                         return item;
@@ -165,6 +181,14 @@ public class Calculator {
             }
         }
         return null;
+    }
+
+    /**
+     * How many items one craft of this recipe makes (at least 1, also for items without a recipe output).
+     */
+    private static long outputAmount(@Nonnull SlimefunItem item) {
+        ItemStack output = item.getRecipeOutput();
+        return output == null ? 1 : Math.max(1, output.getAmount());
     }
 
     private void add(@Nonnull Map<ItemStack, Long> map, @Nonnull ItemStack key, long amount) {
@@ -181,7 +205,10 @@ public class Calculator {
     static String getBasicName(ItemStack stack) {
         ItemMeta meta = stack.getItemMeta();
         if (meta != null && meta.hasDisplayName()) {
-            return ChatColor.stripColor(meta.getDisplayName());
+            Component displayName = meta.displayName();
+            if (displayName != null) {
+                return PlainTextComponentSerializer.plainText().serialize(displayName);
+            }
         }
 
         try {

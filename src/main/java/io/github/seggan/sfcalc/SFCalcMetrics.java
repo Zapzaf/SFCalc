@@ -11,17 +11,18 @@ public class SFCalcMetrics extends Metrics {
 
     private boolean sent = false;
 
-    private static final List<String> itemsSearched = new ArrayList<>();
+    // Written on the server thread, read by bStats on its own thread
+    private static final List<String> itemsSearched = Collections.synchronizedList(new ArrayList<>());
 
     public SFCalcMetrics(SFCalc plugin) {
         super(plugin, 8812);
 
         addCustomChart(new AdvancedPie("items_searched", () -> {
             Map<String, Integer> result = new HashMap<>();
-            Set<String> itemSet = new HashSet<>(itemsSearched);
-
-            for (String item : itemSet) {
-                result.put(item, Collections.frequency(itemsSearched, item));
+            synchronized (itemsSearched) {
+                for (String item : itemsSearched) {
+                    result.merge(item, 1, Integer::sum);
+                }
             }
 
             if (sent) {
